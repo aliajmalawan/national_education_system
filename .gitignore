@@ -18,3 +18,6 @@ images/**/thumbs/
 # Live server database settings (created on the server from config.local.example.php)
 includes/config.local.php
 incoming-photos/
+
+# Upload package and database export made for the live server
+deploy/

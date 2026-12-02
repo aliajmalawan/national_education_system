@@ -10,6 +10,16 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # LIVE SITE ONLY - one address: https://nationaleducationsystem.com
+    # Turn these 7 lines on (remove the # at the start) AFTER https://nationaleducationsystem.com opens with a padlock in the browser.
+    # They never act on localhost. If the SSL certificate is not installed yet, leave them off or the site will not open.
+    #RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    #RewriteCond %{HTTPS} !=on
+    #RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    #RewriteRule ^ https://nationaleducationsystem.com%{REQUEST_URI} [R=301,L]
+    #RewriteCond %{HTTP_HOST} ^www\. [NC]
+    #RewriteRule ^ https://nationaleducationsystem.com%{REQUEST_URI} [R=301,L]
+
     # Helper code and database scripts are never served directly
     RewriteRule ^(includes|database)(/|$) - [F,L]
 

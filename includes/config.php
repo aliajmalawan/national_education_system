@@ -1,4 +1,10 @@
 <?php
+// Behind a proxy or CDN that handles HTTPS (for example Cloudflare), the server itself sees plain HTTP and the proxy
+// says so in a header. Treat the request as HTTPS then, so links, cookies and sitemaps use https://.
+if (empty($_SERVER['HTTPS']) && (strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || strpos($_SERVER['HTTP_CF_VISITOR'] ?? '', '"scheme":"https"') !== false)) {
+    $_SERVER['HTTPS'] = 'on';
+}
+
 // Visitors never see PHP error details (file paths, queries) on the live site; they go to the error log.
 // On this computer (localhost) errors stay visible to help development.
 $is_local_request = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) || PHP_SAPI === 'cli';
@@ -64,7 +70,15 @@ mysqli_set_charset($conn, "utf8mb4");
 
 // Site Configuration
 define('SITE_NAME', 'National Education System');
-define('SITE_URL', 'http://localhost/national_education_system/');
+// Full address of the site root, worked out from the address it is opened on (https://nationaleducationsystem.com/ on the live
+// domain, http://localhost/national_education_system/ on this computer). includes/config.local.php may define SITE_URL to fix it.
+if (!defined('SITE_URL')) {
+    $site_host = preg_match('/^[A-Za-z0-9.\-]+(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '') ? $_SERVER['HTTP_HOST'] : 'localhost';
+    $site_docroot = rtrim(str_replace('\\', '/', (string) realpath($_SERVER['DOCUMENT_ROOT'] ?? '')), '/');
+    $site_root = str_replace('\\', '/', (string) realpath(dirname(__DIR__)));
+    $site_path = ($site_docroot !== '' && strpos($site_root, $site_docroot) === 0) ? substr($site_root, strlen($site_docroot)) : '';
+    define('SITE_URL', ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . $site_host . $site_path . '/');
+}
 define('ADMIN_EMAIL', 'hr.nes.edu@gmail.com');
 
 // Start session if not already started
