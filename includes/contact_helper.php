@@ -106,7 +106,7 @@ function sendContactEmails(array $m, ?array $campus) {
         . ($campus ? ' at <strong>' . htmlspecialchars($campus['name']) . '</strong>' : '') . '. We will get back to you within <strong>24&ndash;48 hours</strong>.</p>'
         . '<p style="margin:0 0 12px;">Need help sooner? Call us on <strong>' . htmlspecialchars($phone) . '</strong> during office hours (' . htmlspecialchars(($campus && !empty($campus['timings'])) ? $campus['timings'] : getOfficeHours()) . ').</p>'
         . '<p style="margin:22px 0 0;">Best regards,<br><strong>' . htmlspecialchars(getSiteName()) . '</strong></p>'
-        . '<p style="margin:18px 0 0;font-size: var(--step-n2);color:' . EMAIL_MUTED . ';">This is an automatic confirmation; replies go to the school office.</p>');
+        . '<p style="margin:18px 0 0;font-size: 13px;color:' . EMAIL_MUTED . ';">This is an automatic confirmation; replies go to the school office.</p>');
     $sent['sender'] = (bool) @mail($m['email'], 'Thank You for Contacting ' . getSiteName(), $reply, emailHeaders(hasSiteEmail() ? getSiteEmail() : ''));
     return $sent;
 }

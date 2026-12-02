@@ -20,6 +20,10 @@
     #RewriteCond %{HTTP_HOST} ^www\. [NC]
     #RewriteRule ^ https://nationaleducationsystem.com%{REQUEST_URI} [R=301,L]
 
+    # Git and deployment files are never served (matters when the site folder is a Git clone)
+    RewriteRule (^|/)(\.git|\.github|\.cpanel\.yml|\.gitignore|\.gitattributes|deploy)(/|$) - [F,L]
+    RewriteRule (^|/)includes/(config\.local\.php|debug\.on)$ - [F,L]
+
     # Helper code and database scripts are never served directly
     RewriteRule ^(includes|database)(/|$) - [F,L]
 

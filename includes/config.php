@@ -42,11 +42,38 @@ defined('DB_NAME') || define('DB_NAME', 'national_edu_sys');
 
 // Create connection. If the database server is not running, show a short friendly page
 // instead of PHP's raw error (which would reveal file paths and the database user).
+$db_error = '';
 try {
     $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 } catch (mysqli_sql_exception $e) {
-    error_log('Database connection failed: ' . $e->getMessage());
+    $db_error = $e->getMessage();
     $conn = false;
+}
+if (!$conn && $db_error === '') {
+    $db_error = (string) mysqli_connect_error();
+}
+if (!$conn) {
+    error_log('Database connection failed: ' . $db_error . (is_file(__DIR__ . '/config.local.php') ? '' : ' (includes/config.local.php does not exist on this server)'));
+}
+
+/**
+ * Shown on the "We will be right back" page ONLY while the owner has created an empty file includes/debug.on on the server
+ * (File Manager > New File). It lists why the database could not be reached, never the password. Delete the file afterwards.
+ */
+function owner_debug_box($reason) {
+    $line = function ($k, $v) { return '<tr><td style="padding:3px 12px 3px 0;color:#64748B">' . htmlspecialchars($k) . '</td><td style="text-align:left"><strong>' . htmlspecialchars($v) . '</strong></td></tr>'; };
+    $local = is_file(__DIR__ . '/config.local.php');
+    return '<div class="hint" style="margin-top:16px;text-align:left"><strong>Site owner check (delete includes/debug.on when done)</strong>'
+        . '<table style="margin-top:8px;font-size:13px">'
+        . $line('PHP version', PHP_VERSION)
+        . $line('mysqli extension', extension_loaded('mysqli') ? 'on' : 'MISSING')
+        . $line('includes/config.local.php', $local ? 'found' : 'NOT FOUND (create it from config.local.example.php)')
+        . $line('Database host', DB_HOST)
+        . $line('Database name', DB_NAME)
+        . $line('Database user', DB_USER)
+        . $line('Database password', DB_PASS === '' ? '(empty)' : '(' . strlen(DB_PASS) . ' characters)')
+        . $line('Reason', $reason !== '' ? $reason : 'unknown')
+        . '</table></div>';
 }
 
 if (!$conn) {
@@ -56,10 +83,11 @@ if (!$conn) {
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta name="robots" content="noindex"><title>Temporarily unavailable</title>'
         . '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F8FAFC;color:#0B2A4A;font-family:Segoe UI,Arial,sans-serif;text-align:center;padding:24px}'
-        . '.box{max-width:520px}h1{color:#001C3E;font-size: var(--step-5);margin:0 0 12px}p{line-height:1.7;color:#64748B;margin:0 0 12px}'
-        . '.hint{background:#E6F4FF;border:1px solid #DCE6F0;border-radius:10px;padding:14px 16px;font-size: var(--step-n1);color:#0B2A4A}</style></head><body><div class="box">'
+        . '.box{max-width:520px}h1{color:#001C3E;font-size: 28px;margin:0 0 12px}p{line-height:1.7;color:#64748B;margin:0 0 12px}'
+        . '.hint{background:#E6F4FF;border:1px solid #DCE6F0;border-radius:10px;padding:14px 16px;font-size: 14px;color:#0B2A4A}</style></head><body><div class="box">'
         . '<h1>We will be right back</h1>'
         . '<p>The website is temporarily unavailable. Please try again in a few minutes.</p>'
+        . (is_file(__DIR__ . '/debug.on') ? owner_debug_box($db_error) : '')
         . ($on_this_computer ? '<p class="hint"><strong>For the site owner:</strong> the MySQL database is not running. Open the XAMPP Control Panel, press <strong>Start</strong> next to MySQL, then refresh this page.</p>' : '')
         . '</div></body></html>';
     exit;

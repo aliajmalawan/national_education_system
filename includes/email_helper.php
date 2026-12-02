@@ -55,19 +55,19 @@ function brandEmail($heading, $content_html) {
         . '<tr><td style="background:' . EMAIL_OLIVE . ';padding:22px 28px;">'
         . '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
         . '<td style="padding-right:14px;vertical-align:middle;"><img src="' . $logo . '" width="52" height="52" alt="' . $site . ' logo" style="display:block;border-radius:50%;background:#FFFFFF;"></td>'
-        . '<td style="vertical-align:middle;"><div style="font-size: var(--step-1);font-weight:700;color:#FFFFFF;line-height:1.3;">' . $site . '</div>'
-        . '<div style="font-size: var(--step-n2);color:#DCE3C4;">' . htmlspecialchars(trim((string) strtok(getSiteAddress(), "\n"))) .'</div></td>'
+        . '<td style="vertical-align:middle;"><div style="font-size: 18px;font-weight:700;color:#FFFFFF;line-height:1.3;">' . $site . '</div>'
+        . '<div style="font-size: 13px;color:#DCE3C4;">' . htmlspecialchars(trim((string) strtok(getSiteAddress(), "\n"))) .'</div></td>'
         . '</tr></table></td></tr>'
         // Maroon accent line
         . '<tr><td style="height:4px;background:' . EMAIL_MAROON . ';font-size:0;line-height:0;">&nbsp;</td></tr>'
         // Body
-        . '<tr><td style="padding:30px 28px 26px;font-size: var(--step-n1);line-height:1.65;color:' . EMAIL_TEXT . ';">'
-        . '<h1 style="margin:0 0 16px;font-size: var(--step-3);line-height:1.3;color:' . EMAIL_OLIVE . ';">' . $heading . '</h1>'
+        . '<tr><td style="padding:30px 28px 26px;font-size: 14px;line-height:1.65;color:' . EMAIL_TEXT . ';">'
+        . '<h1 style="margin:0 0 16px;font-size: 22px;line-height:1.3;color:' . EMAIL_OLIVE . ';">' . $heading . '</h1>'
         . $content_html
         . '</td></tr>'
         // Footer
-        . '<tr><td style="background:' . EMAIL_TEXT . ';padding:20px 28px;font-size: var(--step-n2);line-height:1.7;color:#C8CCC0;text-align:center;">'
-        . '<div style="font-weight:700;color:#FFFFFF;font-size: var(--step-n1);">' . $site . '</div>'
+        . '<tr><td style="background:' . EMAIL_TEXT . ';padding:20px 28px;font-size: 13px;line-height:1.7;color:#C8CCC0;text-align:center;">'
+        . '<div style="font-weight:700;color:#FFFFFF;font-size: 14px;">' . $site . '</div>'
         . '<div>' . $address . '</div>'
         . ($contact_line !== '' ? '<div>' . $contact_line . '</div>' : '')
         . ($hours !== '' ? '<div>Office hours: ' . $hours . '</div>' : '')
@@ -81,8 +81,8 @@ function emailInfoTable(array $rows) {
     $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:18px 0;border:1px solid ' . EMAIL_BORDER . ';border-radius:8px;">';
     foreach ($rows as $label => $value) {
         $html .= '<tr>'
-            . '<td style="padding:10px 14px;width:38%;background:' . EMAIL_SAGE . ';border-bottom:1px solid ' . EMAIL_BORDER . ';font-weight:600;font-size: var(--step-n1);color:' . EMAIL_OLIVE . ';vertical-align:top;">' . htmlspecialchars($label) . '</td>'
-            . '<td style="padding:10px 14px;border-bottom:1px solid ' . EMAIL_BORDER . ';font-size: var(--step-n1);vertical-align:top;">' . nl2br(htmlspecialchars((string) $value)) . '</td>'
+            . '<td style="padding:10px 14px;width:38%;background:' . EMAIL_SAGE . ';border-bottom:1px solid ' . EMAIL_BORDER . ';font-weight:600;font-size: 14px;color:' . EMAIL_OLIVE . ';vertical-align:top;">' . htmlspecialchars($label) . '</td>'
+            . '<td style="padding:10px 14px;border-bottom:1px solid ' . EMAIL_BORDER . ';font-size: 14px;vertical-align:top;">' . nl2br(htmlspecialchars((string) $value)) . '</td>'
             . '</tr>';
     }
     return $html . '</table>';
@@ -92,7 +92,7 @@ function emailInfoTable(array $rows) {
 function emailNote($html, $tone = 'success') {
     $bar = $tone === 'action' ? EMAIL_MAROON : EMAIL_OLIVE_LIGHT;
     $bg = $tone === 'action' ? '#FBF1F1' : EMAIL_SAGE;
-    return '<div style="margin:18px 0;padding:14px 16px;background:' . $bg . ';border-left:4px solid ' . $bar . ';border-radius:6px;font-size: var(--step-n1);">' . $html . '</div>';
+    return '<div style="margin:18px 0;padding:14px 16px;background:' . $bg . ';border-left:4px solid ' . $bar . ';border-radius:6px;font-size: 14px;">' . $html . '</div>';
 }
 
 /** Mail headers shared by every site email. */

@@ -21,3 +21,6 @@ incoming-photos/
 
 # Upload package and database export made for the live server
 deploy/
+
+# Owner switch that shows why the database is unreachable (made on the server only)
+includes/debug.on
