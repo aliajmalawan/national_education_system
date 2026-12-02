@@ -43,11 +43,23 @@ defined('DB_NAME') || define('DB_NAME', 'national_edu_sys');
 // Create connection. If the database server is not running, show a short friendly page
 // instead of PHP's raw error (which would reveal file paths and the database user).
 $db_error = '';
-try {
-    $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-} catch (mysqli_sql_exception $e) {
-    $db_error = $e->getMessage();
-    $conn = false;
+// A space copied by accident at the end of the database name, user or host breaks the connection ("Incorrect database name",
+// "Access denied"), and it is invisible in the file. Host, name and user can never contain spaces, so they are trimmed.
+$db_attempts = [DB_PASS];
+if (DB_PASS !== trim(DB_PASS)) {
+    $db_attempts[] = trim(DB_PASS);     // the password as typed first; if that is refused, the same without stray spaces
+}
+$conn = false;
+foreach ($db_attempts as $db_pass_try) {
+    try {
+        $conn = mysqli_connect(trim(DB_HOST), trim(DB_USER), $db_pass_try, trim(DB_NAME));
+    } catch (mysqli_sql_exception $e) {
+        $db_error = $e->getMessage();
+        $conn = false;
+    }
+    if ($conn) {
+        break;
+    }
 }
 if (!$conn && $db_error === '') {
     $db_error = (string) mysqli_connect_error();
@@ -68,9 +80,9 @@ function owner_debug_box($reason) {
         . $line('PHP version', PHP_VERSION)
         . $line('mysqli extension', extension_loaded('mysqli') ? 'on' : 'MISSING')
         . $line('includes/config.local.php', $local ? 'found' : 'NOT FOUND (create it from config.local.example.php)')
-        . $line('Database host', DB_HOST)
-        . $line('Database name', DB_NAME)
-        . $line('Database user', DB_USER)
+        . $line('Database host', "'" . DB_HOST . "'")
+        . $line('Database name', "'" . DB_NAME . "'")
+        . $line('Database user', "'" . DB_USER . "'")
         . $line('Database password', DB_PASS === '' ? '(empty)' : '(' . strlen(DB_PASS) . ' characters)')
         . $line('Reason', $reason !== '' ? $reason : 'unknown')
         . '</table></div>';
