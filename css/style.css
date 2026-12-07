@@ -6069,3 +6069,9 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
     .leader-quote { font-size: var(--step-6); }
     .leader-text { font-size: var(--step-0); }
 }
+
+/* News and announcements: which campus an item belongs to */
+.update-campus { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--radius-sm); background: var(--navy); color: var(--white); font-size: var(--step-n3); font-weight: 600; letter-spacing: .02em; }
+.update-meta { flex-wrap: wrap; row-gap: 6px; }
+.news-campus-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.news-campus-filters .campus-chip { cursor: pointer; }

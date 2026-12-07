@@ -15,7 +15,7 @@ const ADMIN_IDLE_LIMIT = 7200;  // seconds (2 hours)
 
 // The only screens a Campus Administrator may open. Everything else is refused (default deny), so a new admin page
 // is never reachable by a campus account by accident.
-const ADMIN_CAMPUS_PAGES = ['manage_admissions.php', 'view_inquiry.php', 'manage_contacts.php', 'manage_notices.php', 'manage_campuses.php', 'manage_students.php', 'manage_staff.php', 'reports.php', 'data_management.php', 'account.php', 'logout.php'];
+const ADMIN_CAMPUS_PAGES = ['manage_admissions.php', 'view_inquiry.php', 'manage_contacts.php', 'manage_notices.php', 'manage_campuses.php', 'manage_students.php', 'manage_staff.php', 'manage_news.php', 'reports.php', 'data_management.php', 'account.php', 'logout.php'];
 
 // GET parameters that change data rather than just show it
 const ADMIN_ACTION_PARAMS = ['action', 'delete', 'delete_detail', 'delete_id', 'toggle', 'toggle_status'];

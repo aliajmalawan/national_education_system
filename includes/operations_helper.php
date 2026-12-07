@@ -141,3 +141,48 @@ function campusDependencies($campusId) {
     }
     return $found;
 }
+
+/** News and announcements belong to one campus (news.campus_id), or to the whole school when it is empty. Safe to call often. */
+function ensureNewsCampusSchema() {
+    global $conn;
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    if (getSetting('news_campus_v1', '') === '1') {
+        return;
+    }
+    try {
+        $r = mysqli_query($conn, "SHOW COLUMNS FROM news LIKE 'campus_id'");
+        if ($r && mysqli_num_rows($r) === 0) {
+            mysqli_query($conn, 'ALTER TABLE news ADD COLUMN `campus_id` INT NULL, ADD KEY idx_news_campus (campus_id)');
+        }
+        saveSetting('news_campus_v1', '1');
+    } catch (mysqli_sql_exception $e) {
+        // no permission to change the schema: the news screens report the problem when they try to save
+    }
+}
+
+/**
+ * Published news for the website, newest first, each row with campus_name / campus_slug ('' for whole-school news).
+ * $campusId > 0 returns only that campus's news. News of a switched-off campus is never shown.
+ */
+function getPublicNews($limit, $campusId = 0) {
+    global $conn;
+    ensureNewsCampusSchema();
+    $where = "n.status = 'active' AND (n.campus_id IS NULL OR c.status = 'active')";
+    if ($campusId > 0) {
+        $where .= ' AND n.campus_id = ' . (int) $campusId;
+    }
+    $rows = [];
+    try {
+        $res = mysqli_query($conn, "SELECT n.*, c.name AS campus_name, c.slug AS campus_slug FROM news n LEFT JOIN campuses c ON c.id = n.campus_id WHERE $where ORDER BY n.created_at DESC, n.id DESC LIMIT " . (int) $limit);
+        while ($res && ($r = mysqli_fetch_assoc($res))) {
+            $rows[] = $r;
+        }
+    } catch (mysqli_sql_exception $e) {
+        // table or column missing: show no news instead of an error page
+    }
+    return $rows;
+}

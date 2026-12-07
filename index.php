@@ -421,8 +421,8 @@ $home_events = mysqli_query($conn, "SELECT DISTINCT * FROM events WHERE event_da
 // One tidy row of three: upcoming events first, then the latest news fills the remaining slots
 $event_count = $home_events ? mysqli_num_rows($home_events) : 0;
 $news_slots = 3 - $event_count;
-$home_news = $news_slots > 0 ? mysqli_query($conn, "SELECT DISTINCT * FROM news WHERE status = 'active' ORDER BY created_at DESC LIMIT $news_slots") : false;
-$has_updates = $event_count > 0 || ($home_news && mysqli_num_rows($home_news) > 0);
+$home_news_rows = $news_slots > 0 ? getPublicNews($news_slots) : [];
+$has_updates = $event_count > 0 || !empty($home_news_rows);
 ?>
 <section>
     <div class="container">
@@ -435,7 +435,7 @@ $has_updates = $event_count > 0 || ($home_news && mysqli_num_rows($home_news) > 
         <div class="card-grid update-grid">
             <?php
             if ($home_events) { while ($event = mysqli_fetch_assoc($home_events)) { renderUpdateCard('event', $event); } }
-            if ($home_news) { while ($post = mysqli_fetch_assoc($home_news)) { renderUpdateCard('news', $post); } }
+            foreach ($home_news_rows as $post) { renderUpdateCard('news', $post); }
             ?>
         </div>
         <?php else: ?>

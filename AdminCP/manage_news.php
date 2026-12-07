@@ -9,83 +9,130 @@ if (!isset($_SESSION['admin_logged_in'])) {
     exit;
 }
 
+ensureCampusSchema();
+ensureOperationsSchema();
+ensureNewsCampusSchema();
+
+$scoped = adminIsScoped();                      // a Campus Administrator only ever works with their own campus's news
 $message = '';
+
+// the campuses this account may publish for
+$campus_rows = [];
+$cres = mysqli_query($conn, 'SELECT id, name FROM campuses WHERE 1=1' . adminScopeSql('id') . ' ORDER BY display_order ASC, id ASC');
+while ($cres && ($cr = mysqli_fetch_assoc($cres))) {
+    $campus_rows[(int) $cr['id']] = $cr['name'];
+}
 
 // Handle delete
 if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
     $id = intval($_GET['id']);
 
-    // Delete image file if exists
-    $img_query = mysqli_query($conn, "SELECT image FROM news WHERE id = $id");
-    if ($img_row = mysqli_fetch_assoc($img_query)) {
+    $stmt = mysqli_prepare($conn, 'SELECT image FROM news WHERE id = ?' . adminScopeSql('campus_id'));
+    mysqli_stmt_bind_param($stmt, 'i', $id);
+    mysqli_stmt_execute($stmt);
+    $img_row = dbFetchOne($stmt);
+    mysqli_stmt_close($stmt);
+    if (!$img_row) {
+        $message = 'Error: that announcement is not one you can change.';
+    } else {
         if (!empty($img_row['image']) && file_exists('../' . $img_row['image'])) {
             unlink('../' . $img_row['image']);
         }
-    }
-
-    if (mysqli_query($conn, "DELETE FROM news WHERE id = $id")) {
-        $message = "News deleted successfully!";
+        $del = mysqli_prepare($conn, 'DELETE FROM news WHERE id = ?' . adminScopeSql('campus_id'));
+        mysqli_stmt_bind_param($del, 'i', $id);
+        if (mysqli_stmt_execute($del)) {
+            $message = "News deleted successfully!";
+        }
     }
 }
 
 // Handle add/edit
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $title = mysqli_real_escape_string($conn, $_POST['title']);
-    $content = mysqli_real_escape_string($conn, $_POST['content']);
-    $author = mysqli_real_escape_string($conn, $_POST['author']);
-    $status = mysqli_real_escape_string($conn, $_POST['status']);
+    $title = trim((string) ($_POST['title'] ?? ''));
+    $content = trim((string) ($_POST['content'] ?? ''));
+    $author = trim((string) ($_POST['author'] ?? ''));
+    $status = ($_POST['status'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
+    $edit_id_post = (int) ($_POST['news_id'] ?? 0);
 
-    // Handle image upload
-    $image_path = '';
-    $image_savings = '';
-    if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
-        $upload_dir = '../uploads/news/';
-
-        // Create directory if not exists
-        if (!file_exists($upload_dir)) {
-            mkdir($upload_dir, 0777, true);
-        }
-
-        $file_extension = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
-        $allowed_extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-
-        if (in_array($file_extension, $allowed_extensions)) {
-            $base_filename = time() . '_' . uniqid();
-            $new_filename = compressUploadedPhotoAsJpeg($_FILES['image']['tmp_name'], $upload_dir, $base_filename, 1600, 85);
-
-            if ($new_filename) {
-                $target_file = $upload_dir . $new_filename;
-                $image_path = 'uploads/news/' . $new_filename;
-                $image_savings = describeCompressionSavings($_FILES['image']['tmp_name'], $target_file);
-            }
-        }
+    // which campus is this announcement for? (a Campus Administrator's choice is always their own campus, whatever the form says)
+    $campus_raw = (string) ($_POST['campus_id'] ?? '');
+    $campus_post = $scoped ? adminCampusId() : ($campus_raw === '0' ? 0 : (ctype_digit($campus_raw) ? (int) $campus_raw : -1));   // an empty choice is not "all campuses"
+    $campus_err = '';
+    if ($campus_post === 0 && !$scoped) {
+        $campus_value = null;                       // whole school
+    } elseif ($campus_post > 0 && isset($campus_rows[$campus_post])) {
+        $campus_value = $campus_post;
+    } else {
+        $campus_value = null;
+        $campus_err = 'Please choose the campus this announcement is for.';
     }
 
-    if (isset($_POST['news_id']) && !empty($_POST['news_id'])) {
-        // Update
-        $id = intval($_POST['news_id']);
+    $existing_news = null;
+    if ($edit_id_post) {
+        $stmt = mysqli_prepare($conn, 'SELECT id, image FROM news WHERE id = ?' . adminScopeSql('campus_id'));
+        mysqli_stmt_bind_param($stmt, 'i', $edit_id_post);
+        mysqli_stmt_execute($stmt);
+        $existing_news = dbFetchOne($stmt);
+        mysqli_stmt_close($stmt);
+    }
 
-        if ($image_path) {
-            // Delete old image
-            $old_img_query = mysqli_query($conn, "SELECT image FROM news WHERE id = $id");
-            if ($old_img_row = mysqli_fetch_assoc($old_img_query)) {
-                if (!empty($old_img_row['image']) && file_exists('../' . $old_img_row['image'])) {
-                    unlink('../' . $old_img_row['image']);
+    if ($campus_err !== '') {
+        $message = 'Error: ' . $campus_err;
+    } elseif ($title === '' || $content === '') {
+        $message = 'Error: please fill in the title and the content.';
+    } elseif ($edit_id_post && !$existing_news) {
+        $message = 'Error: that announcement is not one you can change.';
+    } else {
+        // Handle image upload
+        $image_path = '';
+        $image_savings = '';
+        if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
+            $upload_dir = '../uploads/news/';
+
+            // Create directory if not exists
+            if (!file_exists($upload_dir)) {
+                mkdir($upload_dir, 0777, true);
+            }
+
+            $file_extension = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
+            $allowed_extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+
+            if (in_array($file_extension, $allowed_extensions)) {
+                $base_filename = time() . '_' . uniqid();
+                $new_filename = compressUploadedPhotoAsJpeg($_FILES['image']['tmp_name'], $upload_dir, $base_filename, 1600, 85);
+
+                if ($new_filename) {
+                    $target_file = $upload_dir . $new_filename;
+                    $image_path = 'uploads/news/' . $new_filename;
+                    $image_savings = describeCompressionSavings($_FILES['image']['tmp_name'], $target_file);
                 }
             }
-            $query = "UPDATE news SET title='$title', content='$content', author='$author', image='$image_path', status='$status' WHERE id=$id";
-        } else {
-            $query = "UPDATE news SET title='$title', content='$content', author='$author', status='$status' WHERE id=$id";
         }
-    } else {
-        // Insert
-        $query = "INSERT INTO news (title, content, author, image, status) VALUES ('$title', '$content', '$author', '$image_path', '$status')";
-    }
 
-    if (mysqli_query($conn, $query)) {
-        $message = "News saved successfully!" . ($image_savings ? " Image compressed{$image_savings}." : "");
-    } else {
-        $message = "Error saving news.";
+        if ($edit_id_post) {
+            // Update
+            if ($image_path) {
+                if (!empty($existing_news['image']) && file_exists('../' . $existing_news['image'])) {
+                    unlink('../' . $existing_news['image']);
+                }
+                $stmt = mysqli_prepare($conn, 'UPDATE news SET title=?, content=?, author=?, image=?, status=?, campus_id=? WHERE id=?' . adminScopeSql('campus_id'));
+                mysqli_stmt_bind_param($stmt, 'sssssii', $title, $content, $author, $image_path, $status, $campus_value, $edit_id_post);
+            } else {
+                $stmt = mysqli_prepare($conn, 'UPDATE news SET title=?, content=?, author=?, status=?, campus_id=? WHERE id=?' . adminScopeSql('campus_id'));
+                mysqli_stmt_bind_param($stmt, 'ssssii', $title, $content, $author, $status, $campus_value, $edit_id_post);
+            }
+        } else {
+            // Insert
+            $stmt = mysqli_prepare($conn, 'INSERT INTO news (title, content, author, image, status, campus_id) VALUES (?, ?, ?, ?, ?, ?)');
+            mysqli_stmt_bind_param($stmt, 'sssssi', $title, $content, $author, $image_path, $status, $campus_value);
+        }
+
+        if (mysqli_stmt_execute($stmt)) {
+            $for = $campus_value === null ? 'all campuses' : $campus_rows[$campus_value];
+            $message = "News saved successfully for " . htmlspecialchars($for) . "!" . ($image_savings ? " Image compressed{$image_savings}." : "");
+        } else {
+            $message = "Error saving news.";
+        }
     }
 }
 
@@ -93,12 +140,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 $edit_news = null;
 if (isset($_GET['edit'])) {
     $edit_id = intval($_GET['edit']);
-    $result = mysqli_query($conn, "SELECT * FROM news WHERE id = $edit_id");
+    $result = mysqli_query($conn, "SELECT * FROM news WHERE id = $edit_id" . adminScopeSql('campus_id'));
     $edit_news = mysqli_fetch_assoc($result);
 }
 
-// Fetch all news
-$news = mysqli_query($conn, "SELECT * FROM news ORDER BY created_at DESC");
+// Fetch news (filtered by campus on request; a Campus Administrator only ever gets their own campus)
+$f_campus = $scoped ? (string) adminCampusId() : (string) ($_GET['campus'] ?? '');
+$news_where = '1=1' . adminScopeSql('n.campus_id');
+if (!$scoped && $f_campus === 'all') {
+    $news_where .= ' AND n.campus_id IS NULL';
+} elseif (!$scoped && ctype_digit($f_campus) && (int) $f_campus > 0) {
+    $news_where .= ' AND n.campus_id = ' . (int) $f_campus;
+}
+$news = mysqli_query($conn, "SELECT n.*, c.name AS campus_name FROM news n LEFT JOIN campuses c ON c.id = n.campus_id WHERE $news_where ORDER BY n.created_at DESC");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -139,6 +193,24 @@ $news = mysqli_query($conn, "SELECT * FROM news ORDER BY created_at DESC");
                 <?php if ($edit_news): ?>
                     <input type="hidden" name="news_id" value="<?php echo $edit_news['id']; ?>">
                 <?php endif; ?>
+
+                <div class="form-group">
+                    <label for="news_campus">Campus *</label>
+                    <?php if ($scoped): ?>
+                        <input type="text" id="news_campus" value="<?php echo htmlspecialchars(reset($campus_rows) ?: ''); ?>" disabled>
+                        <small style="color: var(--text-light); display: block; margin-top: 6px;">Your announcements are published for your own campus only.</small>
+                    <?php else: ?>
+                        <?php $sel_campus = $edit_news ? (string) ($edit_news['campus_id'] === null ? '0' : $edit_news['campus_id']) : (string) ($_POST['campus_id'] ?? ''); ?>
+                        <select id="news_campus" name="campus_id" required>
+                            <option value="">-- Choose the campus --</option>
+                            <?php foreach ($campus_rows as $cid => $cname): ?>
+                                <option value="<?php echo (int) $cid; ?>" <?php echo $sel_campus === (string) $cid ? 'selected' : ''; ?>><?php echo htmlspecialchars($cname); ?></option>
+                            <?php endforeach; ?>
+                            <option value="0" <?php echo $sel_campus === '0' ? 'selected' : ''; ?>>All campuses (whole school)</option>
+                        </select>
+                        <small style="color: var(--text-light); display: block; margin-top: 6px;">The announcement is shown for the campus you choose only. Choose "All campuses" for news that concerns the whole school.</small>
+                    <?php endif; ?>
+                </div>
 
                 <div class="form-group">
                     <label>Title *</label>
@@ -190,12 +262,28 @@ $news = mysqli_query($conn, "SELECT * FROM news ORDER BY created_at DESC");
         <!-- News List -->
         <div class="card" style="overflow-x: auto;">
             <h2 style="color: var(--primary-color); margin-bottom: 20px;">All News & Announcements</h2>
+            <?php if (!$scoped): ?>
+            <form method="GET" style="display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 18px;">
+                <div style="min-width: 240px;">
+                    <label for="news_filter" style="display: block; font-weight: 600; margin-bottom: 6px;">Show announcements of</label>
+                    <select id="news_filter" name="campus" onchange="this.form.submit()" style="width: 100%;">
+                        <option value="">Every campus</option>
+                        <?php foreach ($campus_rows as $cid => $cname): ?>
+                            <option value="<?php echo (int) $cid; ?>" <?php echo $f_campus === (string) $cid ? 'selected' : ''; ?>><?php echo htmlspecialchars($cname); ?></option>
+                        <?php endforeach; ?>
+                        <option value="all" <?php echo $f_campus === 'all' ? 'selected' : ''; ?>>All campuses (whole school)</option>
+                    </select>
+                </div>
+                <noscript><button type="submit" class="btn btn-primary">Show</button></noscript>
+            </form>
+            <?php endif; ?>
             <table style="width: 100%; border-collapse: collapse;">
                 <thead>
                     <tr style="background: var(--primary-color); color: white;">
                         <th style="padding: 15px; text-align: left;">ID</th>
                         <th style="padding: 15px; text-align: left;">Image</th>
                         <th style="padding: 15px; text-align: left;">Title</th>
+                        <th style="padding: 15px; text-align: left;">Campus</th>
                         <th style="padding: 15px; text-align: left;">Author</th>
                         <th style="padding: 15px; text-align: left;">Date</th>
                         <th style="padding: 15px; text-align: left;">Status</th>
@@ -216,6 +304,7 @@ $news = mysqli_query($conn, "SELECT * FROM news ORDER BY created_at DESC");
                             }
                             echo '</td>';
                             echo '<td style="padding: 15px;"><strong>' . htmlspecialchars($item['title']) . '</strong><br><small style="color: var(--text-light);">' . substr(htmlspecialchars($item['content']), 0, 60) . '...</small></td>';
+                            echo '<td style="padding: 15px;">' . ($item['campus_id'] === null ? '<span style="background: var(--light-blue); color: var(--navy); padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;">All campuses</span>' : '<span style="background: var(--navy); color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;">' . htmlspecialchars((string) $item['campus_name']) . '</span>') . '</td>';
                             echo '<td style="padding: 15px;">' . htmlspecialchars($item['author']) . '</td>';
                             echo '<td style="padding: 15px;">' . date('M d, Y', strtotime($item['created_at'])) . '</td>';
                             echo '<td style="padding: 15px;"><span style="background: ' . ($item['status'] == 'active' ? 'var(--success)' : 'var(--accent)') . '; color: white; padding: 5px 12px; border-radius: 20px; font-size: 12px;">' . ($item['status'] == 'active' ? 'Published' : 'Draft') . '</span></td>';
@@ -226,7 +315,7 @@ $news = mysqli_query($conn, "SELECT * FROM news ORDER BY created_at DESC");
                             echo '</tr>';
                         }
                     } else {
-                        echo '<tr><td colspan="7" style="padding: 30px; text-align: center; color: var(--text-light);">No news yet</td></tr>';
+                        echo '<tr><td colspan="8" style="padding: 30px; text-align: center; color: var(--text-light);">No news yet</td></tr>';
                     }
                     ?>
                 </tbody>

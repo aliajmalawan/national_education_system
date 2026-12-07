@@ -294,6 +294,9 @@ function renderUpdateCard($type, $row) {
     echo '<div class="update-body">';
     echo '<div class="update-meta">';
     echo '<span class="update-category ' . ($is_event ? 'is-event' : 'is-news') . '">' . ($is_event ? 'Event' : 'News') . '</span>';
+    if (!$is_event && !empty($row['campus_name'])) {
+        echo '<span class="update-campus"><i class="fas fa-school" aria-hidden="true"></i> ' . htmlspecialchars($row['campus_name']) . '</span>';
+    }
     echo '<span class="update-date"><i class="far fa-calendar"></i> ' . date('M d, Y', strtotime($date)) . '</span>';
     echo '</div>';
     echo '<h3><a href="' . htmlspecialchars($anchor) . '">' . htmlspecialchars($row['title']) . '</a></h3>';

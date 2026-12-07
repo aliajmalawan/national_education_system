@@ -63,13 +63,33 @@ $meta_description = content('seo_events_description');
             <p><?php echo htmlspecialchars(content('events_news_subtitle')); ?></p>
         </div>
 
-        <div style="max-width: 900px; margin: 0 auto;">
-            <?php
-            $news_query = "SELECT DISTINCT * FROM news WHERE status = 'active' ORDER BY created_at DESC LIMIT 5";
-            $news_result = mysqli_query($conn, $news_query);
+        <?php
+        ensureNewsCampusSchema();
+        // which campus's news? (?campus=azeem-campus). Without it every campus's news is shown, newest first.
+        $news_campuses = getActiveCampuses();
+        $news_filter = null;
+        foreach ($news_campuses as $nc) {
+            if (isset($_GET['campus']) && (string) $_GET['campus'] === (string) $nc['slug']) { $news_filter = $nc; }
+        }
+        $news_rows = getPublicNews($news_filter ? 20 : 10, $news_filter ? (int) $news_filter['id'] : 0);
+        $news_has_campus_news = false;
+        foreach (getPublicNews(60) as $nr) { if (!empty($nr['campus_slug'])) { $news_has_campus_news = true; break; } }
+        ?>
+        <?php if (count($news_campuses) > 1 && $news_has_campus_news): ?>
+        <div class="campus-filters news-campus-filters" role="group" aria-label="Show news of one campus" style="max-width: 900px; margin: 0 auto 28px; justify-content: center;">
+            <a class="campus-chip<?php echo $news_filter ? '' : ' is-active'; ?>" href="events#news-list" style="text-decoration: none;">All campuses</a>
+            <?php foreach ($news_campuses as $nc): ?>
+            <a class="campus-chip<?php echo ($news_filter && (int) $news_filter['id'] === (int) $nc['id']) ? ' is-active' : ''; ?>" href="events?campus=<?php echo htmlspecialchars(urlencode($nc['slug'])); ?>#news-list" style="text-decoration: none;"><?php echo htmlspecialchars($nc['name']); ?></a>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
 
-            if ($news_result && mysqli_num_rows($news_result) > 0) {
-                while ($news = mysqli_fetch_assoc($news_result)) {
+        <div id="news-list" style="max-width: 900px; margin: 0 auto;">
+            <?php
+            $news_result = $news_rows;
+
+            if (!empty($news_result)) {
+                foreach ($news_result as $news) {
                     echo '<div class="card" id="news-' . intval($news['id']) . '" style="margin-bottom: 30px; padding: 0; overflow: hidden;">';
 
                     // Display image if exists
@@ -81,6 +101,11 @@ $meta_description = content('seo_events_description');
                     echo '<div class="news-head" style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">';
                     echo '<h3 style="flex: 1 1 260px; margin: 0; color: var(--primary-color);">' . htmlspecialchars($news['title']) . '</h3>';
                     echo '<div style="display: flex; align-items: center; gap: 15px;">';
+
+                    // Campus badge (news of the whole school has none)
+                    if (!empty($news['campus_name'])) {
+                        echo '<span style="background: var(--navy); color: #fff; padding: 5px 15px; border-radius: 20px; font-size: var(--step-n2); font-weight: 600;"><i class="fas fa-school"></i> ' . htmlspecialchars($news['campus_name']) . '</span>';
+                    }
 
                     // Date badge
                     echo '<span style="background: var(--primary-soft); color: var(--primary-dark); padding: 5px 15px; border-radius: 20px; font-size: var(--step-n2); font-weight: 600;">';
@@ -109,7 +134,7 @@ $meta_description = content('seo_events_description');
                 // No news message
                 echo '<div style="text-align: center; padding: 80px 20px; background: white; border-radius: 15px; box-shadow: var(--shadow);">';
                 echo '<i class="fas fa-newspaper" style="font-size: 100px; color: var(--text-light); margin-bottom: 30px; opacity: 0.3;"></i>';
-                echo '<h3 style="color: var(--text-dark); margin-bottom: 15px; font-size: var(--step-5);">No News Available</h3>';
+                echo '<h3 style="color: var(--text-dark); margin-bottom: 15px; font-size: var(--step-5);">' . ($news_filter ? 'No news from ' . htmlspecialchars($news_filter['name']) . ' yet' : 'No News Available') . '</h3>';
                 echo '<p style="color: var(--text-light); font-size: var(--step-1); max-width: 500px; margin: 0 auto;">Check back soon for latest updates and announcements from National Education System!</p>';
                 echo '</div>';
             }

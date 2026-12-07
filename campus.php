@@ -152,6 +152,22 @@ if (!empty($c['image_path'])) { $schema['image'] = $site_root . '/' . $c['image_
     </div>
 </section>
 
+<?php $campus_news = getPublicNews(3, (int) $c['id']); ?>
+<?php if (!empty($campus_news)): ?>
+<section>
+    <div class="container">
+        <div class="section-header reveal">
+            <span class="eyebrow">Announcements</span>
+            <h2>News from <?php echo htmlspecialchars($c['name']); ?></h2>
+        </div>
+        <div class="card-grid update-grid">
+            <?php foreach ($campus_news as $post) { $post['campus_name'] = ''; renderUpdateCard('news', $post); } ?>
+        </div>
+        <div class="text-center mt-30"><a href="events?campus=<?php echo htmlspecialchars(urlencode($c['slug'])); ?>#news-list" class="btn btn-outline-dark">All news of this campus</a></div>
+    </div>
+</section>
+<?php endif; ?>
+
 <?php if (!empty($others)): ?>
 <section>
     <div class="container">
